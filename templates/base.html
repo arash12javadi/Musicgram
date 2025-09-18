@@ -1,0 +1,182 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" >
+    <meta name="viewport" content="width=device-width, initial-scale=1" >
+    <title>Music Archiver</title>
+
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" >
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{% static 'css/style.css' %}" >
+    <link rel="icon" href="{% static 'favicon.ico' %}" type="image/x-icon" >
+  </head>
+  <body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-light bg-light shadow-sm">
+      <div class="container">
+        <!-- Brand / Logo -->
+        <a class="navbar-brand fw-bold text-primary" href="{% url 'home' %}"> 🎶 MyMusics.online </a>
+
+        <!-- Toggler (mobile hamburger) -->
+        <button
+          class="navbar-toggler"
+          type="button"
+          data-bs-toggle="collapse"
+          data-bs-target="#mainNavbar"
+          aria-controls="mainNavbar"
+          aria-expanded="false"
+          aria-label="Toggle navigation"
+        >
+          <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <!-- Navbar links -->
+        <div class="collapse navbar-collapse" id="mainNavbar">
+          <ul class="navbar-nav ms-auto mb-2 mt-3 mb-lg-0">
+            <li class="nav-item">
+              <a class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}" href="{% url 'home' %}">🏠 Home</a>
+            </li>
+            {% if user.is_authenticated %}
+            <li class="nav-item">
+              <a class="nav-link {% if request.resolver_match.url_name == 'track_list' %}active{% endif %}" href="{% url 'track_list' %}">🎵 My Player</a>
+            </li>
+            {% else %}
+            <li class="nav-item">
+              <a class="nav-link {% if request.resolver_match.url_name == 'track_list_public' %}active{% endif %}" href="{% url 'track_list_public' %}">🎵 Music Player</a>
+            </li>
+            {% endif %}
+            {% if user.is_authenticated %}
+            <li class="nav-item">
+              <a class="nav-link {% if request.resolver_match.url_name == 'album_list' %}active{% endif %}" href="{% url 'album:album_list' %}">📂 My Albums</a>
+            </li>
+            {% endif %}
+            <li class="nav-item">
+              <a class="nav-link {% if request.resolver_match.url_name == 'plan_list' %}active{% endif %}" href="{% url 'plan_list' %}">💸 Prices</a>
+            </li>
+            {% if user.is_authenticated %}
+            <li class="nav-item">
+              <a class="nav-link {% if request.resolver_match.url_name == 'view_basket' %}active{% endif %}" href="{% url 'view_basket' %}">
+                🛒 Basket ({{ basket_count }}) - £{{ basket_total }}
+              </a>
+            </li>
+            {% endif %}
+
+            {% if user.is_authenticated %}
+            <li class="nav-item">
+              <a class="d-flex nav-link {% if request.resolver_match.url_name == 'profile:profile' %}active{% endif %}" href="{% url 'profile:profile' %}">
+                {% if profile.profile_image %}
+                <img
+                  src="{{ profile.profile_image.url }}"
+                  alt="Profile image"
+                  class="rounded-circle me-2"
+                  style="width: 25px; height: 25px; object-fit: cover"
+                >
+                {% else %}
+                <span class="me-1">👤</span>
+                {% endif %} Profile
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="{% url 'account_logout' %}">🚪 Logout</a>
+            </li>
+            {% else %}
+            <li class="nav-item">
+              <a class="nav-link" href="{% url 'account_login' %}">🔑 Login</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="{% url 'account_signup' %}">📝 Register</a>
+            </li>
+            {% endif %}
+          </ul>
+        </div>
+      </div>
+    </nav>
+
+    <main class="container mt-4">
+      <div id="messages-container" class="messages-container">
+        {% if messages %}
+          {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+              {{ message }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      </div>
+      {% block content %}
+      {% endblock %}
+    </main>
+
+    <!-- Global Save to Albums Modal -->
+    {% if request.user.is_authenticated %}
+    {% url 'save_system:bulk_save_tracks' as bulk_save_url %}
+    <div class="modal fade" id="saveToAlbumModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-sm">
+        <form class="modal-content"
+              id="save-to-album-form"
+              method="post"
+              {% if bulk_save_url %}action="{{ bulk_save_url }}"{% endif %}>
+          {% csrf_token %}
+          <!-- hidden field populated by JS for bulk/single saves -->
+          <input type="hidden" name="track_ids" id="save-track-ids">
+
+          <div class="modal-header">
+            <h6 class="modal-title">Save to your album
+              <small class="text-muted ms-2">(selected: <span class="js-selected-count">0</span>)</small>
+            </h6>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+
+          <div class="modal-body">
+            <label class="form-label" for="save-album-select">Choose album</label>
+            <select class="form-select" name="album_id" id="save-album-select" required>
+              <option value="" disabled selected>-- Select an album --</option>
+              {% for a in save_albums %}
+                <option value="{{ a.id }}">{{ a.name }}</option>
+              {% empty %}
+                <option value="" disabled>No albums yet</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="modal-footer">
+            <button class="btn btn-primary" type="submit">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Global scripts -->
+    <script src="{% static 'js/messages.js' %}" defer></script>
+    <script src="{% static 'js/cookies.js' %}" defer></script>
+    <script src="{% static 'js/ratings.js' %}" defer></script>
+    <script src="{% static 'js/track_card.js' %}"></script>
+    <script src="{% static 'js/playlist_ui.js' %}" defer></script>
+    <script src="{% static 'js/save_system.js' %}" defer></script>
+    <script src="{% static 'js/album_bulk_toolbar.js' %}" defer></script>
+    <script src="{% static 'js/sortable.js' %}"></script>
+    {% block extra_js %}{% endblock %}
+    {% block extra_modals %}{% endblock %}
+
+    {% if in_playlist_ids %}
+      <div id="playlist-meta" data-in-ids="{{ in_playlist_ids|join:',' }}" hidden></div>
+    {% else %}
+      <div id="playlist-meta" data-in-ids="" hidden></div>
+    {% endif %}
+
+    <div id="state-meta"
+        data-fav-ids="{{ favorite_ids|join:',' }}"
+        data-my-ids="{{ my_collection_ids|join:',' }}"
+        hidden>
+    </div>
+
+    <script src="{% static 'js/track_state_normalizer.js' %}"></script>
+
+  </body>
+</html>

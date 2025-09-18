@@ -1,0 +1,27 @@
+{% if albums %}
+<h4 class="mt-4">Albums</h4>
+<div class="row g-3">
+  {% for album in albums %}
+  <div class="col-12 col-md-6">
+    <div class="card h-100">
+      <div class="card-body">
+        <h5 class="card-title mb-1">
+          <a href="{% url 'album:album_detail' album.id %}">{{ album.name }}</a>
+        </h5>
+        <p class="text-muted mb-2">by {{ album.owner.username }}</p>
+
+        {% if album.description %}
+        <p class="small text-secondary mb-2">{{ album.description|truncatechars:140 }}</p>
+        {% endif %}
+
+        <!-- ⭐ Stars widget -->
+        <div class="mt-1">{% include "ratings/_stars.html" with type="album" id=album.id avg=album.rating_avg count=album.rating_count user_rating=None %}</div>
+      </div>
+      <div class="card-footer bg-white border-0">
+        <span class="badge bg-secondary">{{ album.track_count }} tracks</span>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}

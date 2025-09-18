@@ -1,0 +1,202 @@
+{# templates/album/_album_card.html #}
+<li class="album list-group-item d-flex justify-content-between align-items-center"
+    data-id="{{ album.pk }}"
+    draggable="true">
+
+  <div class="d-flex flex-column flex-grow-1">
+
+    <div class="container album-header">
+      <div class="row d-flex align-items-center bg-success rounded-2 p-2">
+
+        <div class="col">    
+
+          {# --- Album header --- #}
+          <div class="mt-2">
+            <a href="{% url 'album:album_detail' album.pk %}"
+              class="fw-bold text-decoration-none text-warning"
+              id="album-name-{{ album.id }}"
+              data-role="album-name">
+              {{ album.name }}
+            </a>
+            {% if request.resolver_match.url_name != 'home' %}
+              {% if album.is_public %}
+                <span class="badge bg-primary ms-2">Public</span>
+              {% else %}
+                <span class="badge bg-secondary ms-2">Private</span>
+              {% endif %}
+            {% endif %}
+          </div>
+
+          {# --- Owner link --- #}
+          {% if album.owner %}
+            <div class="small text-muted">
+              <a class="text-decoration-none small text-warning"
+                href="{% url 'profile:public_profile' album.owner.username %}">
+                🔗 by <span class="fw-bold">{{ album.owner.username }}</span>
+              </a>
+            </div>
+          {% endif %}
+
+        </div>
+
+        <div class="col d-flex justify-content-center">
+          {# --- Stars --- #}
+          <div class="mt-1">
+            {% include "ratings/_stars.html" with type="album" id=album.id avg=album.rating_avg count=album.rating_count user_rating=None %}
+          </div>
+        </div>
+
+        {% if request.resolver_match.url_name != 'home' %}
+          <div class="col d-flex justify-content-end">
+            {# --- Owner CRUD (unchanged) --- #}
+            {% if request.user.is_authenticated and request.user.id == album.owner_id %}
+              {% if request.resolver_match.url_name != "home" %}
+                <div class="btn-group btn-group-sm mt-2 mt-md-0" role="group">
+                  <div class="dropdown">
+                    <button id="dropdownMenu-{{ album.id }}" 
+                            class="btn btn-sm dropdown-toggle text-warning" 
+                            type="button" 
+                            data-bs-toggle="dropdown" 
+                            aria-expanded="false">
+                      Album Actions
+                    </button>
+                    <ul class="dropdown-menu action-dropdown-menu" aria-labelledby="dropdownMenu-{{ album.id }}">
+                      <li class="m-2">
+                        <a href="{% url 'album:album_detail' album.pk %}" class="btn btn-outline-primary">👁 View</a>
+                      </li>
+                      <li class="m-2">
+                        {# ✏ Edit — only if we have a valid URL #}
+                        {% if rename_url %}
+                          <button type="button"
+                                  class="btn btn-outline-secondary rename-album-btn"
+                                  data-bs-toggle="modal"
+                                  data-bs-target="#renameAlbumModal"
+                                  data-url="{{ rename_url }}"
+                                  data-current-name="{{ album.name }}">
+                            ✏ Edit
+                          </button>
+                        {% endif %}
+                      </li>
+                      <li class="m-2">
+                        {% if toggle_visibility_url %}
+                          <a href="{{ toggle_visibility_url }}" class="btn btn-outline-warning">
+                            {% if album.is_public %}🔒 Private{% else %}🌍 Public{% endif %}
+                          </a>
+                        {% endif %}
+                      </li>
+                      <li class="m-2">
+                        {% if delete_url and not album.is_default %}
+                          <button type="button"
+                                  class="btn btn-outline-danger"
+                                  data-bs-toggle="modal"
+                                  data-bs-target="#deleteAlbumModal"
+                                  data-url="{{ delete_url }}"
+                                  data-album-name="{{ album.name }}"
+                                  {% if delete_redirect %}data-redirect-after-delete="{{ delete_redirect }}"{% endif %}>
+                            🗑 Delete
+                          </button>
+                        {% endif %}
+                      </li>
+                    </ul>
+                  </div>
+
+                </div>
+              {% endif %}
+            {% endif %}
+          </div>
+        {% endif %}
+
+      </div>
+    </div>
+
+    {# --- Seach Tracks in the album --- #}
+    {% if show_search %}
+      <div class="input-group mt-3" data-album-search="{{ album.id }}">
+        <span class="input-group-text">🔎</span>
+        <input
+          type="search"
+          class="form-control album-track-search"
+          placeholder="Search tracks in this album"
+          aria-label="Search tracks in this album"
+          data-target="#album-tracklist-{{ album.id }}">
+        <button class="btn btn-outline-secondary album-track-search-clear" type="button">Clear</button>
+      </div>
+    {% endif %}
+
+    {# --- Bulk mini-toolbar (for any signed-in user) --- #}
+    {% if request.user.is_authenticated %}
+      <div class="d-flex align-items-center gap-2 mt-3 flex-wrap">
+        <div class="form-check me-2">
+          <input class="form-check-input check-all" type="checkbox" id="check-all-{{ album.id }}">
+          <label class="form-check-label small" for="check-all-{{ album.id }}">Select all</label>
+        </div>
+
+        <button type="button"
+                class="btn btn-sm btn-outline-success js-add-selected"
+                data-url="{% url 'playlist:bulk_add' %}"
+                title="Add selected tracks to playlist">
+          ➕ Add to playlist
+        </button>
+
+        <button type="button"
+                class="btn btn-sm btn-outline-secondary js-save-selected"
+                data-save-url="{% url 'save_system:bulk_save_tracks' %}"
+                data-bs-toggle="modal"
+                data-bs-target="#saveToAlbumModal">
+          💾 Save to album
+        </button>
+
+        {% if request.user.is_authenticated and request.user.id == album.owner_id %}
+          <button type="button"
+                  class="btn btn-sm btn-outline-danger js-remove-selected"
+                  data-url="{% url 'album:album_bulk_detach' album.id %}"
+                  title="Remove selected tracks from this album">
+            ⛔ Remove selected
+          </button>
+        {% endif %}
+
+      </div>
+    {% else %}
+      <div class="d-flex align-items-center gap-2 mt-3 flex-wrap">
+        <div class="form-check me-2">
+          <input class="form-check-input check-all" type="checkbox" id="check-all-{{ album.id }}">
+          <label class="form-check-label small" for="check-all-{{ album.id }}">Select all</label>
+        </div>
+
+        <button type="button"
+                class="btn btn-sm btn-outline-success js-add-selected"
+                data-url="{% url 'playlist:bulk_add' %}"
+                title="Add selected tracks to playlist">
+          ➕ Add to playlist
+        </button>
+
+      </div>
+    {% endif %}
+
+    {# --- Track list --- #}
+    {% with ats=album.album_tracks_annotated|default:album.album_tracks.all %}
+      {% if ats|length %}
+        {% with can_sort=allow_reorder|default:False %}
+          <ul class="list-group mt-2 album-tracklist"
+              id="album-tracklist-{{ album.id }}"
+              data-album-id="{{ album.id }}"
+              data-tracks-url="{{ tracks_url|default:'' }}"
+              {% if can_sort %}data-reorder-url="{% url 'album:album_reorder_tracks' album.id %}"{% endif %}>
+            {% for at in ats %}
+              {% with fav=at.is_favorited inpl=at.track.in_playlist|default:False avg=at.track_avg|default:0 cnt=at.track_count|default:0 %}
+                {% if request.user.id == album.owner.id %}
+                  {% include "tracks/_track_card.html" with track=at.track album=album album_item_id=at.id is_owner=True at=at show_checkbox=True is_favorited=fav in_playlist=inpl avg=avg count=cnt sortable=can_sort %}
+                {% else %}
+                  {% include "tracks/_track_card.html" with track=at.track album=album album_item_id=at.id is_owner=False at=at show_checkbox=True is_favorited=fav in_playlist=inpl avg=avg count=cnt sortable=can_sort %}
+                {% endif %}
+              {% endwith %}
+            {% endfor %}
+          </ul>
+        {% endwith %}
+      {% else %}
+        <div class="small text-muted mt-2">No tracks in this album yet.</div>
+      {% endif %}
+    {% endwith %}
+    
+  </div>
+</li>
